@@ -62,6 +62,16 @@ public class Accumulator {
         longs.addAll(newLongs);
     }
 
+    private Set<Long> newLongs(Set<Long> longs, Set<LongFunction<Long>> buttons) {
+        Set<Long> newLongs = new HashSet<>();
+        for (long l : longs) {
+            for (var button : buttons) {
+                newLongs.add(fancyGuard(l, button));
+            }
+        }
+        return newLongs;
+    }
+
     private long fancyGuard(long l, LongFunction<Long> function) {
         long putativeResult = function.apply(l);
         return putativeResult > 9999 ? l : putativeResult;
@@ -78,16 +88,15 @@ public class Accumulator {
     }
 
     public String star2() {
-        Set<Long> start = new HashSet<>();
-        start.add(0L);
-        int currentSetSize = start.size();
-        while (true) {
-            expandSet(start, buttons);
-            if (start.size() == currentSetSize) {
-                break;
-            }
-            currentSetSize = start.size();
+        Set<Long> allLongs = new HashSet<>();
+        allLongs.add(0L);
+        Set<Long> newLongs = newLongs(allLongs, buttons);
+        newLongs.removeAll(allLongs);
+        while (!newLongs.isEmpty()) {
+            allLongs.addAll(newLongs);
+            newLongs = newLongs(newLongs, buttons);
+            newLongs.removeAll(allLongs);
         }
-        return start.stream().reduce(Long::sum).map(String::valueOf).orElse("***ERROR***");
+        return allLongs.stream().reduce(Long::sum).map(String::valueOf).orElse("***ERROR***");
     }
 }
