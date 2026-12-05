@@ -18,10 +18,15 @@ public class Accumulator {
         Set<Long> newLongs = new HashSet<>();
         for (long l : longs) {
             for (var button : buttons) {
-                newLongs.add(button.apply(l));
+                newLongs.add(fancyGuard(l, button));
             }
         }
         longs.addAll(newLongs);
+    }
+
+    private long fancyGuard(long l, LongFunction<Long> function) {
+        long putativeResult = function.apply(l);
+        return putativeResult > 9999 ? l : putativeResult;
     }
 
     // Extract solution
@@ -31,6 +36,20 @@ public class Accumulator {
         expandSet(start, buttons);
         expandSet(start, buttons);
         expandSet(start, buttons);
+        return start.stream().reduce(Long::sum).map(String::valueOf).orElse("***ERROR***");
+    }
+
+    public String star2() {
+        Set<Long> start = new HashSet<>();
+        start.add(0L);
+        int currentSetSize = start.size();
+        while (true) {
+            expandSet(start, buttons);
+            if (start.size() == currentSetSize) {
+                break;
+            }
+            currentSetSize = start.size();
+        }
         return start.stream().reduce(Long::sum).map(String::valueOf).orElse("***ERROR***");
     }
 }

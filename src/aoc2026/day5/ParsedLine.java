@@ -1,6 +1,5 @@
 package aoc2026.day5;
 
-import java.awt.*;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.LongFunction;
