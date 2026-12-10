@@ -1,5 +1,7 @@
 package aoc2026.day9;
 
+import global.GridUtils;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,6 +30,19 @@ public class Accumulator {
         } while (changes);
 
         long cost = calculateCost(grid);
+
+        long numDots = 0L;
+        for (char[] row : grid) {
+            for (char item : row) {
+                System.out.print(item);
+                if (item == '.') {
+                    numDots++;
+                }
+            }
+            System.out.println();
+        }
+
+        System.out.println(numDots);
         return Long.toString(cost);
     }
 
