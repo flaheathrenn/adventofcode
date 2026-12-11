@@ -1,9 +1,12 @@
 package aoc2026.day9;
 
-import global.GridUtils;
+import global.GridUtils.*;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+
+import static global.GridUtils.Direction.*;
 
 public class Accumulator {
     // State
@@ -18,7 +21,35 @@ public class Accumulator {
     // Extract solution
     public String star1() {
         char[][] grid = rows.toArray(new char[0][0]);
+        determineUnambiguousTraces(grid);
+        long cost = calculateCost(grid);
+        return Long.toString(cost);
+    }
 
+    public String star2() {
+        char[][] grid = rows.toArray(new char[0][0]);
+        determineUnambiguousTraces(grid);
+
+        int numberOfNonObstructions = 0;
+        for (char[] chars : grid) {
+            for (char aChar : chars) {
+                if (aChar != '#') {
+                    numberOfNonObstructions++;
+                }
+            }
+        }
+
+        GridCoordinate startCoordinate = new GridCoordinate(1, 4); // needs to be a non-. non-#
+
+        char[][] completedGrid = traverse(grid, startCoordinate, Direction.UP, 0, startCoordinate, numberOfNonObstructions);
+        if (completedGrid == null) {
+            throw new IllegalStateException();
+        }
+
+        return Long.toString(calculateCost(completedGrid));
+    }
+
+    private void determineUnambiguousTraces(char[][] grid) {
         boolean changes;
         do {
             changes = false;
@@ -28,22 +59,96 @@ public class Accumulator {
                 }
             }
         } while (changes);
+    }
 
-        long cost = calculateCost(grid);
-
-        long numDots = 0L;
-        for (char[] row : grid) {
-            for (char item : row) {
-                System.out.print(item);
-                if (item == '.') {
-                    numDots++;
-                }
+    char[][] traverse(char[][] grid, GridCoordinate position, Direction entryDirection,
+                      int distanceTraversed, GridCoordinate startPosition, int numberOfNonObstructions) {
+//        GridUtils.prettyPrint(grid);
+//        System.out.println(distanceTraversed);
+//        System.out.println(position);
+        // move
+        Direction directionToMove = switch (position.read(grid)) {
+            case '-' -> entryDirection == LEFT ? LEFT : RIGHT;
+            case '|' -> entryDirection == UP ? UP : DOWN;
+            case 'F' -> entryDirection == UP ? RIGHT : DOWN;
+            case 'J' -> entryDirection == DOWN ? LEFT : UP;
+            case '7' -> entryDirection == UP ? LEFT : DOWN;
+            case 'L' -> entryDirection == DOWN ? RIGHT : UP;
+            default -> throw new IllegalStateException();
+        };
+        GridCoordinate newPosition = position.step(directionToMove);
+        distanceTraversed++;
+        if (newPosition.equals(startPosition)) { // we've returned to start
+            if (distanceTraversed == numberOfNonObstructions) {
+                // we've crossed every square so this must be a complete loop
+                return grid; // wahoo!
+            } else {
+                return null; // not wahoo
             }
-            System.out.println();
         }
+        // otherwise
+        char charAt = newPosition.read(grid);
+        if (charAt != '.') {
+            // just continue
+            return traverse(grid, newPosition, directionToMove, distanceTraversed, startPosition, numberOfNonObstructions);
+        }
+        // fill and continue
+        byte possibilities = getPossibilities(grid, newPosition.i(), newPosition.j());
+        if (possibilities == 0b0) {
+            // no possible characters go here
+            return null;
+        }
+        char[] possibilitiesArray = translatePossibilities(possibilities);
+        // System.out.println("Possibilities for " + newPosition + ": " + Arrays.toString(possibilitiesArray));
+        for (char possibility : translatePossibilities(possibilities)) {
+            char[][] newGrid = copy(grid);
+            newPosition.write(newGrid, possibility);
+            // GridUtils.prettyPrint(newGrid);
+            char[][] result = traverse(newGrid, newPosition, directionToMove, distanceTraversed, startPosition, numberOfNonObstructions);
+            if (result != null) {
+                return result;
+            }
+            // System.out.println("Reached a null condition, unwinding...");
+        }
+        return null;
+    }
 
-        System.out.println(numDots);
-        return Long.toString(cost);
+    private char[][] copy(char[][] original) {
+        char[][] result = new char[original.length][];
+        for (int i = 0; i < original.length; i++) {
+            result[i] = Arrays.copyOf(original[i], original[i].length);
+        }
+        return result;
+    }
+
+    private char[] translatePossibilities(byte possibilities) {
+        char[] result = new char[6];
+        int i = 0;
+        if ((possibilities & 0b100000) == 0b100000) {
+            result[i] = '-';
+            i++;
+        }
+        if ((possibilities & 0b010000) == 0b010000) {
+            result[i] = '|';
+            i++;
+        }
+        if ((possibilities & 0b001000) == 0b001000) {
+            result[i] = 'F';
+            i++;
+        }
+        if ((possibilities & 0b000100) == 0b000100) {
+            result[i] = 'J';
+            i++;
+        }
+        if ((possibilities & 0b000010) == 0b000010) {
+            result[i] = 'L';
+            i++;
+        }
+        if ((possibilities & 0b000001) == 0b000001) {
+            result[i] = '7';
+            i++;
+        }
+        return Arrays.copyOf(result, i);
     }
 
     private boolean isBlockedAbove(char above) {
@@ -83,10 +188,28 @@ public class Accumulator {
         if (content != '.') {
             return false; // not a damaged trace, no change to make
         }
-        char above = read(grid, row-1, column);
-        char below = read(grid, row+1, column);
-        char left = read(grid, row, column-1);
-        char right = read(grid, row, column+1);
+        byte possibilities = getPossibilities(grid, row, column);
+        char onlyPossibility = switch (possibilities) {
+            case 0b100000 -> '-';
+            case 0b010000 -> '|';
+            case 0b001000 -> 'F';
+            case 0b000100 -> 'J';
+            case 0b000010 -> 'L';
+            case 0b000001 -> '7';
+            default -> '.';
+        };
+        if (onlyPossibility == '.') {
+            return false; // could not determine new value
+        }
+        grid[row][column] = onlyPossibility;
+        return true;
+    }
+
+    private byte getPossibilities(char[][] grid, int row, int column) {
+        char above = read(grid, row - 1, column);
+        char below = read(grid, row + 1, column);
+        char left = read(grid, row, column - 1);
+        char right = read(grid, row, column + 1);
         byte possibilities = 0b111111; // -|FJL7
         if (isBlockedAbove(above)) {
             possibilities &= 0b101001;
@@ -112,20 +235,7 @@ public class Accumulator {
         if (isBoundRight(right)) {
             possibilities &= 0b101010;
         }
-        char onlyPossibility = switch (possibilities) {
-            case 0b100000 -> '-';
-            case 0b010000 -> '|';
-            case 0b001000 -> 'F';
-            case 0b000100 -> 'J';
-            case 0b000010 -> 'L';
-            case 0b000001 -> '7';
-            default -> '.';
-        };
-        if (onlyPossibility == '.') {
-            return false; // could not determine new value
-        }
-        grid[row][column] = onlyPossibility;
-        return true;
+        return possibilities;
     }
 
     private char read(char[][] grid, int row, int column) {
@@ -160,4 +270,5 @@ public class Accumulator {
             default -> 0L;
         };
     }
+
 }

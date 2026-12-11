@@ -1,5 +1,8 @@
 package global;
 
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.function.BiFunction;
 
 public interface GridUtils {
@@ -72,10 +75,28 @@ public interface GridUtils {
             return grid[i][j];
         }
 
+        public char read(char[][] grid) {
+            if (!isWithin(grid)) {
+                throw new IllegalArgumentException();
+            }
+            return grid[i][j];
+        }
+
         /**
          * @return true if write was successful, false otherwise (i.e. target was outside the grid)
          */
         public <T> boolean write(T[][] grid, T content) {
+            if (!isWithin(grid)) {
+                return false;
+            }
+            grid[i][j] = content;
+            return true;
+        }
+
+        /**
+         * @return true if write was successful, false otherwise (i.e. target was outside the grid)
+         */
+        public boolean write(char[][] grid, char content) {
             if (!isWithin(grid)) {
                 return false;
             }
@@ -195,6 +216,12 @@ public interface GridUtils {
                 System.out.print(item == null ? " " : String.valueOf(item));
             }
             System.out.println();
+        }
+    }
+
+    static void prettyPrint(char[][] grid) {
+        for (var row : grid) {
+            System.out.println(String.valueOf(row));
         }
     }
 
